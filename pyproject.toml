@@ -1,0 +1,8 @@
+[project]
+name = "gshock-health"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["gshock_api", "streamlit>=1.50", "pandas", "altair"]
+
+[tool.uv.sources]
+gshock_api = { git = "https://github.com/izivkov/gshock_api", branch = "main" }
