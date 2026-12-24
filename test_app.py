@@ -20,7 +20,7 @@ health = H5600HealthData(step_goal=8000, heart_rate_slots=[HeartRateSlot(now, 70
 health.sleep.nights.append(night)
 health.sleep.stages_by_night[night.date] = [SleepStage(night.fell_asleep, "light")]
 rows = to_rows(StepCounterData(timestamp=now, current_day_steps=4321,
-                               hourly_by_hour=[0, 120], h5600=health))
+                                hourly_by_hour=[0, 120], h5600=health))
 con = writer()
 with con:
     con.executemany("INSERT INTO samples VALUES(?,?,?)", rows)
