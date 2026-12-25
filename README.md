@@ -14,6 +14,18 @@ No phone app or cloud service is needed. Built on
 
 What appears depends on what the watch has recorded.
 
+## Supported watches
+
+| Watch | Data |
+|---|---|
+| DW-H5600, GM-H5600 | Health, sleep, steps, workouts |
+| ABL-100WE, F-B100W | Steps only |
+
+The collector connects to no other watch. Each poll reads the first supported watch it
+finds. Step-only watches are stored in `health-<model>.db`, and the dashboard has a watch
+selector. GBX-H5600 is not supported, because `gshock_api` does not treat it as an H5600.
+ABL-100WE and F-B100W have not been tested with this dashboard.
+
 ## How it works
 
     watch --BLE--> collector.py --> health.db --> app.py --> browser
@@ -34,7 +46,7 @@ What appears depends on what the watch has recorded.
 
 - Linux with Bluetooth LE and systemd, 64-bit
 - [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer
-- A DW-H5600 family watch in range (tested so far with a DW-H5600)
+- A supported watch in range (tested so far with a DW-H5600)
 
 ## Setup
 
@@ -66,7 +78,6 @@ command instead, for example `READ_WORKOUTS=0 uv run collector.py`.
 |---|---|---|
 | `BIND` | `127.0.0.1` | Web server address |
 | `PORT` | `8501` | Web server port |
-| `WATCH_NAME` | `H5600` | Text the watch's Bluetooth name must contain |
 | `SCAN_SECONDS` | `60` | How long to look for the watch |
 | `READ_WORKOUTS` | `1` | Set to `0` to skip workouts |
 | `POLL_TIMEOUT` | `420` | Maximum seconds for one poll |

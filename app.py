@@ -6,15 +6,18 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from db import DB, reader
+from db import DB, databases, reader
 
 st.set_page_config(page_title="G-Shock health", page_icon="⌚", layout="centered")
 
 STAGES = ["awake", "rem", "light", "deep"]
 
 
-def query(sql, *args):
-    with closing(reader()) as con:
+selected = DB  # database of the watch being shown
+
+
+def query(sql, *args, path=None):
+    with closing(reader(path or selected)) as con:
         return pd.read_sql(sql, con, params=args)
 
 
@@ -51,10 +54,7 @@ def chart(title, metric, since, mark="line"):
 
 def today_tab():
     today = date.today()
-    steps, goal = latest("steps", today), latest("step_goal")
-    st.metric("Steps today", "–" if steps is None else f"{steps:,.0f}")
-    if steps is not None and goal:
-        st.progress(min(steps / goal, 1.0), text=f"Goal {goal:,.0f}")
+    steps_today()
     tiles([("Energy", latest("kcal", today), "kcal"),
            ("Active", latest("active_minutes", today), "min"),
            ("Resting HR", latest("hr_resting", today), "bpm")])
@@ -108,18 +108,45 @@ def history_tab(since):
     chart("Blood oxygen, %", "spo2", since)
 
 
+def steps_today():
+    today = date.today()
+    steps, goal = latest("steps", today), latest("step_goal")
+    st.metric("Steps today", "–" if steps is None else f"{steps:,.0f}")
+    if steps is not None and goal:
+        st.progress(min(steps / goal, 1.0), text=f"Goal {goal:,.0f}")
+
+
+def has_data(path):
+    return not query("SELECT 1 FROM samples LIMIT 1", path=path).empty
+
+
 @st.fragment(run_every="60s")
 def dashboard():
-    if not DB.exists():
-        st.info("No database yet. Run `uv run collector.py` to read the watch.")
+    global selected
+    found = databases()
+    if not found:
+        st.info("No database yet. Run `uv run collector.py` to read a watch.")
         return
-    last = query("SELECT ts, ok, message FROM polls ORDER BY rowid DESC LIMIT 1")
+    choices = [p for p in found if has_data(p)] or found
+    label = lambda p: "H5600" if p == DB else p.stem.removeprefix(f"{DB.stem}-")
+    selected = choices[0]
+    if len(choices) > 1:
+        selected = st.selectbox("Watch", choices, format_func=label)
+
     good = query("SELECT max(ts) AS ts FROM polls WHERE ok=1").ts[0]
     st.caption(f"Last successful read: {good or 'never'}")
-    if not last.empty and not last.ok[0]:
-        st.warning(f"The read at {last.ts[0]} failed: {last.message[0]}")
+    # Failed reads are logged in the main database: the watch is not known then.
+    if DB.exists():
+        last = query("SELECT ts, ok, message FROM polls ORDER BY rowid DESC LIMIT 1", path=DB)
+        if not last.empty and not last.ok[0] and (not good or last.ts[0] > good):
+            st.warning(f"The read at {last.ts[0]} failed: {last.message[0]}")
     days = st.segmented_control("History, days", [7, 30, 90, 365], default=7) or 7
     since = date.today() - timedelta(days=days - 1)
+    if selected != DB:  # step-only watch
+        steps_today()
+        chart("Steps by hour", "steps_hour", date.today(), "bar")
+        chart("Daily steps", "steps", since, "bar")
+        return
     today, sleep, workouts, history = st.tabs(["Today", "Sleep", "Workouts", "History"])
     with today:
         today_tab()

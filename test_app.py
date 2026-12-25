@@ -31,4 +31,17 @@ con.close()
 app = AppTest.from_file("app.py", default_timeout=30).run()
 assert not app.exception, app.exception
 assert any(m.value == "4,321" for m in app.metric)
+
+from collector import allowed, store_steps  # noqa: E402
+from gshock_api.watch_info import watch_info  # noqa: E402
+
+assert all(map(allowed, ["CASIO DW-H5600", "CASIO ABL-100WE", "CASIO F-B100W"]))
+assert not any(map(allowed, ["CASIO GW-B5600", "CASIO GBD-H2000", ""]))
+watch_info.set_name_and_model("CASIO ABL-100WE")
+store_steps(StepCounterData(timestamp=now, current_day_steps=999,
+                            daily_history_list=[{"days_ago": 1, "steps": 500}]))
+app = AppTest.from_file("app.py", default_timeout=30).run()
+app.selectbox[0].select_index(1).run()
+assert not app.exception, app.exception
+assert any(m.value == "999" for m in app.metric)
 print("OK", len(rows), "rows")

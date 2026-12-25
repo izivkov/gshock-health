@@ -12,12 +12,21 @@ CREATE TABLE IF NOT EXISTS polls(ts TEXT DEFAULT (datetime('now','localtime')),
 """
 
 
-def writer() -> sqlite3.Connection:
-    con = sqlite3.connect(DB, timeout=30)
+def path_for(watch: str | None = None) -> Path:
+    """H5600 data stays in the main database; each step-only watch gets its own."""
+    return DB.with_name(f"{DB.stem}-{watch}{DB.suffix}") if watch else DB
+
+
+def databases() -> list[Path]:
+    return [p for p in (DB, *sorted(DB.parent.glob(f"{DB.stem}-*{DB.suffix}"))) if p.exists()]
+
+
+def writer(path: Path = DB) -> sqlite3.Connection:
+    con = sqlite3.connect(path, timeout=30)
     con.execute("PRAGMA journal_mode=WAL")
     con.executescript(SCHEMA)
     return con
 
 
-def reader() -> sqlite3.Connection:
-    return sqlite3.connect(f"{DB.resolve().as_uri()}?mode=ro", uri=True)
+def reader(path: Path = DB) -> sqlite3.Connection:
+    return sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)

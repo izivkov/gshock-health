@@ -1,6 +1,6 @@
 """Turns the library's health objects into (metric, timestamp, value) rows."""
 from dataclasses import asdict
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 
 def _at(day: date, hour: int = 0) -> str:
@@ -63,3 +63,18 @@ def to_rows(data) -> list[tuple]:
         add("tolerance", ts, health.cardio.tolerance)
         add("load_ratio", ts, health.cardio.load_ratio)
     return rows
+
+
+def step_rows(data) -> list[tuple]:
+    """Rows for watches that only count steps (ABL-100, F-B100)."""
+    now = data.timestamp or datetime.now()
+    today = now.date()
+    rows = [("steps", _at(today), data.current_day_steps)]
+    for entry in data.daily_history_list:
+        rows.append(("steps", _at(today - timedelta(days=entry["days_ago"])), entry["steps"]))
+    # Hourly slots are placed relative to the watch's clock, so need its timestamp.
+    if data.timestamp:
+        for hour, steps in enumerate(data.hourly_by_hour):
+            day = today if hour <= now.hour else today - timedelta(days=1)
+            rows.append(("steps_hour", _at(day, hour), steps))
+    return [row for row in rows if row[2] is not None]
